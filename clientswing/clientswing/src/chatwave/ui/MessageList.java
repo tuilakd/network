@@ -214,27 +214,50 @@ public class MessageList extends JComponent implements Scrollable {
         return count >= 1 && count <= 3;
     }
 
+    private static final java.awt.font.FontRenderContext FRC = new java.awt.font.FontRenderContext(null, true, true);
+
+    /** Độ rộng (số thực, có kerning) của một đoạn chữ — dùng chung cho đo và vẽ để chữ không bị thưa. */
+    private static float runW(String s, Font f) {
+        return (float) f.getStringBounds(s, FRC).getWidth();
+    }
+
+    /** Tách chữ thành các đoạn liền nhau cùng font: {text, "1"=font thường | "0"=font dự phòng}. */
+    private static java.util.List<String[]> runs(String text, Font base) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        StringBuilder sb = new StringBuilder();
+        boolean cur = true;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            boolean ok = base.canDisplay(cp);
+            if (sb.length() > 0 && ok != cur) {
+                out.add(new String[]{sb.toString(), cur ? "1" : "0"});
+                sb.setLength(0);
+            }
+            cur = ok;
+            sb.appendCodePoint(cp);
+            i += Character.charCount(cp);
+        }
+        if (sb.length() > 0) out.add(new String[]{sb.toString(), cur ? "1" : "0"});
+        return out;
+    }
+
     private int measureRichText(String s, Font base) {
         if (s == null || s.isEmpty()) return 0;
         int emojiPx = Math.round(base.getSize2D() >= 26f ? 36f : 20f);
         FontMetrics bf = fm(base);
         Font ef = Theme.emojiFont(base.getSize2D());
         FontMetrics efmt = fm(ef);
-        int w = 0;
+        float w = 0;
         for (EmojiParser.Segment seg : EmojiParser.parse(s)) {
             if (seg.emoji) {
                 w += emojiPx + 2;
             } else {
-                for (int i = 0; i < seg.text.length(); ) {
-                    int cp = seg.text.codePointAt(i);
-                    int n = Character.charCount(cp);
-                    String ch = seg.text.substring(i, i + n);
-                    w += (base.canDisplay(cp) ? bf : efmt).stringWidth(ch);
-                    i += n;
+                for (String[] run : runs(seg.text, base)) {
+                    w += runW(run[0], "1".equals(run[1]) ? base : ef);
                 }
             }
         }
-        return w;
+        return (int) Math.ceil(w);
     }
 
     private void drawRichText(Graphics2D g, String s, Font base, int x, int y) {
@@ -243,7 +266,7 @@ public class MessageList extends JComponent implements Scrollable {
         FontMetrics bf = fm(base);
         Font ef = Theme.emojiFont(base.getSize2D());
         FontMetrics efmt = fm(ef);
-        int cx = x;
+        float cx = x;
         for (EmojiParser.Segment seg : EmojiParser.parse(s)) {
             if (seg.emoji) {
                 BufferedImage img = EmojiRegistry.image(seg.hex, emojiPx, new Runnable() {
@@ -251,22 +274,18 @@ public class MessageList extends JComponent implements Scrollable {
                 });
                 if (img != null) {
                     int iy = y - bf.getAscent() + (bf.getHeight() - emojiPx) / 2;
-                    g.drawImage(img, cx + 1, iy, emojiPx, emojiPx, null);
+                    g.drawImage(img, Math.round(cx) + 1, iy, emojiPx, emojiPx, null);
                 } else {
                     g.setFont(ef);
-                    g.drawString(seg.text, cx, y);
+                    g.drawString(seg.text, cx, (float) y);
                 }
                 cx += emojiPx + 2;
             } else {
-                for (int i = 0; i < seg.text.length(); ) {
-                    int cp = seg.text.codePointAt(i);
-                    int n = Character.charCount(cp);
-                    String ch = seg.text.substring(i, i + n);
-                    boolean ok = base.canDisplay(cp);
-                    g.setFont(ok ? base : ef);
-                    g.drawString(ch, cx, y);
-                    cx += (ok ? bf : efmt).stringWidth(ch);
-                    i += n;
+                for (String[] run : runs(seg.text, base)) {
+                    Font f = "1".equals(run[1]) ? base : ef;
+                    g.setFont(f);
+                    g.drawString(run[0], cx, (float) y);
+                    cx += runW(run[0], f);
                 }
             }
         }

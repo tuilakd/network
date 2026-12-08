@@ -42,6 +42,7 @@ public class MainPanel extends Bg {
     public MainPanel(Nav nav) {
         super(Kind.BG, new BorderLayout());
         this.nav = nav;
+        Wallpaper.setUser(Session.me());
         chat = new ChatView(nav, new Runnable() {
             public void run() {
                 refresh();
@@ -165,6 +166,46 @@ public class MainPanel extends Bg {
         return new SimpleDateFormat(today ? "HH:mm" : "dd/MM").format(new Date(t));
     }
 
+    // ----- tra cứu người dùng khi tìm kiếm (chỉ hiện nút Kết bạn nếu người dùng có thật) -----
+    private static final int LOOKUP_CHECKING = 1, LOOKUP_FOUND = 2, LOOKUP_MISSING = 3;
+    private String lookupName = "";
+    private int lookupState = 0;
+    private javax.swing.Timer lookupTimer;
+
+    private void lookup(final String name) {
+        if (name.equalsIgnoreCase(lookupName)) return; // đã tra / đang tra tên này
+        lookupName = name;
+        lookupState = LOOKUP_CHECKING;
+        if (lookupTimer != null) lookupTimer.stop();
+        lookupTimer = new javax.swing.Timer(350, new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                Async.run(new java.util.concurrent.Callable<Boolean>() {
+                    public Boolean call() throws Exception {
+                        Session.backend.profile(name);
+                        return true;
+                    }
+                }, new Async.Ok<Boolean>() {
+                    public void accept(Boolean b) { finishLookup(name, LOOKUP_FOUND); }
+                }, new Async.Fail() {
+                    public void accept(Exception ex) {
+                        boolean notFound = ex instanceof Models.ApiException
+                                && (((Models.ApiException) ex).status == 404 || ((Models.ApiException) ex).status == 400);
+                        // lỗi mạng/máy chủ: vẫn cho thử kết bạn, máy chủ sẽ báo lỗi cụ thể
+                        finishLookup(name, notFound ? LOOKUP_MISSING : LOOKUP_FOUND);
+                    }
+                });
+            }
+        });
+        lookupTimer.setRepeats(false);
+        lookupTimer.start();
+    }
+
+    private void finishLookup(String name, int state) {
+        if (!name.equalsIgnoreCase(lookupName)) return; // người dùng đã gõ tên khác
+        lookupState = state;
+        rebuild(false);
+    }
+
     private void rebuild(boolean animate) {
         int tab = tabs.getSelected();
         String q = search.getText().trim().toLowerCase();
@@ -196,22 +237,34 @@ public class MainPanel extends Bg {
                 r.badge = f.unread;
                 rows.add(r);
             }
+            String emptyMsg = q.isEmpty() ? "Chưa có bạn bè.\nGõ tên đăng nhập vào ô tìm kiếm để kết bạn." : "Không tìm thấy";
             if (!q.isEmpty() && !exact && !q.equalsIgnoreCase(Session.me())) {
-                rows.add(ItemList.Row.header("Thêm bạn mới"));
                 final String name = search.getText().trim();
-                ItemList.Row r = new ItemList.Row();
-                r.id = "add:" + name;
-                r.title = name;
-                r.sub = "Gửi lời mời kết bạn";
-                r.btns = new ItemList.Btn[] { new ItemList.Btn("Kết bạn", FButton.Kind.PRIMARY, new Runnable() {
-                    public void run() {
-                        addFriend(name);
-                    }
-                }) };
-                rows.add(r);
+                lookup(name); // kiểm tra người dùng có thật trên hệ thống không
+                if (lookupState == LOOKUP_FOUND) {
+                    rows.add(ItemList.Row.header("Thêm bạn mới"));
+                    ItemList.Row r = new ItemList.Row();
+                    r.id = "add:" + name;
+                    r.title = name;
+                    r.sub = "Gửi lời mời kết bạn";
+                    r.btns = new ItemList.Btn[] { new ItemList.Btn("Kết bạn", FButton.Kind.PRIMARY, new Runnable() {
+                        public void run() {
+                            addFriend(name);
+                        }
+                    }) };
+                    rows.add(r);
+                } else if (lookupState == LOOKUP_CHECKING) {
+                    rows.add(ItemList.Row.header("Thêm bạn mới"));
+                    ItemList.Row r = new ItemList.Row();
+                    r.id = "chk:" + name;
+                    r.title = name;
+                    r.sub = "Đang tìm kiếm...";
+                    rows.add(r);
+                } else if (lookupState == LOOKUP_MISSING) {
+                    emptyMsg = "Hiện không có thông tin người dùng này";
+                }
             }
-            list.setEmptyText(
-                    q.isEmpty() ? "Chưa có bạn bè.\nGõ tên đăng nhập vào ô tìm kiếm để kết bạn." : "Không tìm thấy");
+            list.setEmptyText(emptyMsg);
             list.setEmptyButton(null);
         } else if (tab == 1) {
             Set<Long> mineIds = new HashSet<Long>();
@@ -1147,8 +1200,11 @@ public class MainPanel extends Bg {
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
             theme = FButton.icon(Theme.dark ? Icons.SUN : Icons.MOON, "Sáng / tối", new Runnable() {
                 public void run() {
-                    nav.toggleTheme();
-                    theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON);
+                    SettingsDialog.confirmTheme(nav, new Runnable() {
+                        public void run() {
+                            theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON);
+                        }
+                    });
                 }
             });
             add = FButton.icon(Icons.PLUS, "Thêm mới", new Runnable() {
