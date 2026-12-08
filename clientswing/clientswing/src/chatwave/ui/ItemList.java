@@ -134,6 +134,7 @@ public class ItemList extends JComponent implements Scrollable {
     }
 
     @Override public Dimension getPreferredSize() {
+        if (rows.isEmpty()) return new Dimension(280, emptyBtn != null ? 180 : 120); // đủ chỗ vẽ chữ báo trống
         int h = 12;
         for (Row r : rows) h += rowH(r);
         return new Dimension(280, Math.max(h, 40));

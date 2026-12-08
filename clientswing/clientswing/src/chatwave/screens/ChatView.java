@@ -24,7 +24,7 @@ public class ChatView extends Bg {
     private final Runnable onChanged;
     private final MessageList list = new MessageList();
     private final JScrollPane scroll;
-    private final FField input = new FField("Nhập tin nhắn (hoặc Ctrl+V dán ảnh)...", null, false);
+    private final ChatInput input = new ChatInput("Nhập tin nhắn (hoặc Ctrl+V dán ảnh)...");
     private final FButton send, attach, emojiBtn;
     private final JPanel chip = new JPanel(new BorderLayout(8, 0));
     private final JLabel chipName = new JLabel();
@@ -97,7 +97,6 @@ public class ChatView extends Bg {
                 toggleRecord();
             }
         });
-        input.getInput().setFont(Theme.emojiFont(14.5f));
         send = new FButton("", Icons.SEND, FButton.Kind.PRIMARY, new Runnable() {
             public void run() {
                 doSend();
@@ -149,7 +148,31 @@ public class ChatView extends Bg {
         south.add(chip, BorderLayout.NORTH);
         south.add(composer, BorderLayout.CENTER);
 
-        JPanel chat = new JPanel(new BorderLayout());
+        final Wallpaper.Listener wpl = new Wallpaper.Listener() {
+            public void changed() {
+                repaint();
+            }
+        };
+        JPanel chat = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = Gfx.g2(g0);
+                Wallpaper.paint(g, 0, 0, getWidth(), getHeight(), Wallpaper.effective(convKey()));
+                g.dispose();
+            }
+
+            @Override
+            public void addNotify() {
+                super.addNotify();
+                Wallpaper.addListener(wpl);
+            }
+
+            @Override
+            public void removeNotify() {
+                Wallpaper.removeListener(wpl);
+                super.removeNotify();
+            }
+        };
         chat.setOpaque(false);
         chat.add(scroll, BorderLayout.CENTER);
         chat.add(south, BorderLayout.SOUTH);
@@ -282,6 +305,13 @@ public class ChatView extends Bg {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Khóa nhận diện cuộc trò chuyện hiện tại (để lưu nền riêng). */
+    private String convKey() {
+        if (dmUser != null) return "dm:" + dmUser.toLowerCase();
+        if (room != null) return "room:" + room.id;
+        return null;
     }
 
     private boolean active() {
@@ -420,13 +450,7 @@ public class ChatView extends Bg {
     private void openEmojiPicker() {
         EmojiPicker.show(emojiBtn, new EmojiPicker.OnPick() {
             public void picked(String emoji) {
-                JTextField tf = input.getInput();
-                int pos = tf.getCaretPosition();
-                String cur = tf.getText();
-                String next = cur.substring(0, pos) + emoji + cur.substring(pos);
-                tf.setText(next);
-                tf.setCaretPosition(pos + emoji.length());
-                tf.requestFocusInWindow();
+                input.insertEmoji(emoji);
             }
         });
     }
@@ -566,7 +590,7 @@ public class ChatView extends Bg {
         prevBox.setMaximumSize(new Dimension(380, 48));
         prevBox.setAlignmentX(0f);
         JLabel prevLbl = new JLabel(previewTxt);
-        prevLbl.setFont(Theme.emojiFont(13f));
+        prevLbl.setFont(Theme.font(Font.PLAIN, 13f));
         prevLbl.setForeground(Theme.muted());
         prevBox.add(prevLbl, BorderLayout.CENTER);
         c.add(prevBox);
@@ -1045,7 +1069,7 @@ public class ChatView extends Bg {
     private final class Header extends JComponent {
         private String title = "", sub = "";
         private boolean group;
-        private final FButton info;
+        private final FButton info, theme;
 
         Header() {
             setLayout(null);
@@ -1056,6 +1080,14 @@ public class ChatView extends Bg {
                 }
             });
             add(info);
+            theme = FButton.icon(Icons.PALETTE, "Đổi chủ đề cuộc trò chuyện", new Runnable() {
+                public void run() {
+                    String k = convKey();
+                    if (k != null)
+                        SettingsDialog.showChat(nav, k, title);
+                }
+            });
+            add(theme);
         }
 
         void set(String t, String s, boolean g) {
@@ -1068,6 +1100,7 @@ public class ChatView extends Bg {
         @Override
         public void doLayout() {
             info.setBounds(getWidth() - 56, (getHeight() - 40) / 2, 40, 40);
+            theme.setBounds(getWidth() - 100, (getHeight() - 40) / 2, 40, 40);
         }
 
         @Override
@@ -1081,7 +1114,7 @@ public class ChatView extends Bg {
             Avatar.paint(g, title, 18, 14, 40, false, group);
             g.setFont(Theme.font(Font.BOLD, 16f));
             g.setColor(Theme.text());
-            g.drawString(Gfx.ellipsize(title, g.getFontMetrics(), w - 160), 70, 31);
+            g.drawString(Gfx.ellipsize(title, g.getFontMetrics(), w - 210), 70, 31);
             g.setFont(Theme.font(Font.PLAIN, 12.5f));
             g.setColor(Theme.muted());
             g.drawString(sub, 70, 50);

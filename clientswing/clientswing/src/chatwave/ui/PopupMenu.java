@@ -113,7 +113,25 @@ public final class PopupMenu {
         win.setContentPane(panel);
         win.pack();
         Point loc = anchor.getLocationOnScreen();
-        win.setLocation(loc.x + x, loc.y + y);
+        int px = loc.x + x, py = loc.y + y;
+        // Giữ menu trong vùng làm việc của màn hình (không bị thanh taskbar che)
+        GraphicsConfiguration gc = anchor.getGraphicsConfiguration();
+        if (gc != null) {
+            Rectangle sb = gc.getBounds();
+            Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            int top = sb.y + in.top, bottom = sb.y + sb.height - in.bottom;
+            int left = sb.x + in.left, right = sb.x + sb.width - in.right;
+            int mh = win.getHeight(), mw = win.getWidth();
+            if (py + mh > bottom) {
+                // thử bật lên phía trên điểm bấm; nếu vẫn không đủ thì dán sát đáy
+                int above = loc.y + y - mh - anchor.getHeight() - 4;
+                py = above >= top ? above : bottom - mh;
+            }
+            if (py < top) py = top;
+            if (px + mw > right) px = right - mw;
+            if (px < left) px = left;
+        }
+        win.setLocation(px, py);
         win.setVisible(true);
     }
 }

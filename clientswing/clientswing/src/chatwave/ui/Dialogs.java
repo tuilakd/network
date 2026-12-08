@@ -65,6 +65,10 @@ public final class Dialogs {
     }
 
     public static void confirm(final Overlay ov, String title, String message, String okText, boolean danger, final Runnable onOk) {
+        confirm(ov, title, message, okText, "Ở lại", danger, onOk);
+    }
+
+    public static void confirm(final Overlay ov, String title, String message, String okText, String cancelText, boolean danger, final Runnable onOk) {
         Card c = new Card(24);
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
         Label t = new Label(title, Theme.font(java.awt.Font.BOLD, 18f), false, false, 340);
@@ -74,7 +78,7 @@ public final class Dialogs {
         c.add(javax.swing.Box.createVerticalStrut(8));
         c.add(m);
         c.add(javax.swing.Box.createVerticalStrut(22));
-        FButton no = new FButton("Ở lại", FButton.Kind.GHOST, new Runnable() { public void run() { ov.close(); } });
+        FButton no = new FButton(cancelText, FButton.Kind.GHOST, new Runnable() { public void run() { ov.close(); } });
         FButton yes = new FButton(okText, danger ? FButton.Kind.DANGER : FButton.Kind.PRIMARY, new Runnable() {
             public void run() { ov.close(); if (onOk != null) onOk.run(); }
         });

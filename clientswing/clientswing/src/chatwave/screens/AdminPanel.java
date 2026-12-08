@@ -47,7 +47,7 @@ public class AdminPanel extends Bg {
         };
         top.setPreferredSize(new Dimension(100, 68));
         final FButton theme = FButton.icon(Theme.dark ? Icons.SUN : Icons.MOON, "Sáng / tối", null);
-        theme.setAction(new Runnable() { public void run() { AdminPanel.this.nav.toggleTheme(); theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON); } });
+        theme.setAction(new Runnable() { public void run() { SettingsDialog.confirmTheme(AdminPanel.this.nav, new Runnable() { public void run() { theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON); } }); } });
         final FButton out = new FButton("Đăng xuất", Icons.LOGOUT, FButton.Kind.SOFT, new Runnable() {
             public void run() {
                 Dialogs.confirm(AdminPanel.this.nav.overlay(), "Đăng xuất", "Bạn có chắc chắn muốn đăng xuất?", "Đăng xuất", true, new Runnable() {

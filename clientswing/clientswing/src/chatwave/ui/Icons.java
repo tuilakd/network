@@ -11,7 +11,7 @@ import java.awt.geom.RoundRectangle2D;
 
 /** Biểu tượng vẽ bằng Java2D (không cần ảnh, luôn nét ở mọi độ phân giải). */
 public enum Icons {
-    SEND, IMAGE, SEARCH, CLOSE, MOON, SUN, INFO, PLUS, CHECK, LOGOUT, BACK, USER, CHAT, GROUP, TRASH, SHIELD, MAIL, LOCK, EYE, SETTINGS, SHIELDUSER, MIC, PLAY, PAUSE, STOP, FILM, SMILE, USER_PLUS, USERS_PLUS, FORWARD, COPY;
+    SEND, IMAGE, SEARCH, CLOSE, MOON, SUN, INFO, PLUS, CHECK, LOGOUT, BACK, USER, CHAT, GROUP, TRASH, SHIELD, MAIL, LOCK, EYE, SETTINGS, SHIELDUSER, MIC, PLAY, PAUSE, STOP, FILM, SMILE, USER_PLUS, USERS_PLUS, FORWARD, COPY, PALETTE;
 
     public void paint(Graphics2D g0, float x, float y, float s, Color col) {
         Graphics2D g = (Graphics2D) g0.create();
@@ -156,6 +156,22 @@ public enum Icons {
                     g.draw(new Line2D.Double(12 + Math.cos(a) * 8, 12 + Math.sin(a) * 8, 12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10));
                 }
                 break;
+            case PALETTE: {
+                java.awt.geom.Path2D.Float pl = new java.awt.geom.Path2D.Float();
+                pl.moveTo(12, 3);
+                pl.curveTo(6.5f, 3, 3, 7, 3, 11.5f);
+                pl.curveTo(3, 16.5f, 7, 20.5f, 12, 20.5f);
+                pl.curveTo(13.5f, 20.5f, 14.2f, 19.4f, 13.6f, 18.2f);
+                pl.curveTo(13, 17, 13.6f, 15.6f, 15.2f, 15.6f);
+                pl.lineTo(17.5f, 15.6f);
+                pl.curveTo(19.6f, 15.6f, 21, 14.2f, 21, 12);
+                pl.curveTo(21, 7, 17, 3, 12, 3);
+                g.draw(pl);
+                g.fill(new Ellipse2D.Float(6.6f, 10.4f, 2.2f, 2.2f));
+                g.fill(new Ellipse2D.Float(9.4f, 6.8f, 2.2f, 2.2f));
+                g.fill(new Ellipse2D.Float(14f, 7.4f, 2.2f, 2.2f));
+                break;
+            }
             case MIC:
                 g.draw(new RoundRectangle2D.Float(9, 3, 6, 11, 6, 6));
                 g.draw(new Arc2D.Float(5, 7, 14, 11, 180, 180, Arc2D.OPEN));

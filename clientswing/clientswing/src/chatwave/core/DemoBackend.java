@@ -399,7 +399,12 @@ public class DemoBackend implements Backend {
         return b;
     }
 
-    public Profile profile(String u) {
+    public Profile profile(String u) throws Exception {
+        lag();
+        boolean known = false;
+        for (AdminUser a : users) if (a.username.equalsIgnoreCase(u)) known = true;
+        if (u.equals(me)) known = true;
+        if (!known) throw new ApiException(404, "Không tìm thấy người dùng '" + u + "'");
         Profile p = new Profile();
         p.username = u;
         p.email = u + "@gmail.com";
@@ -408,7 +413,7 @@ public class DemoBackend implements Backend {
         return p;
     }
 
-    public Profile updateMyProfile(String fullName, String bio, String avatarUrl) {
+    public Profile updateMyProfile(String fullName, String bio, String avatarUrl) throws Exception {
         Profile p = profile(me);
         p.fullName = fullName;
         p.bio = bio;
