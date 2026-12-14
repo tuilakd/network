@@ -309,6 +309,17 @@ public class DemoBackend implements Backend {
         throw new ApiException(404, "Không tìm thấy tin nhắn");
     }
 
+    public void deleteDmForMe(long messageId) throws Exception {
+        lag();
+        for (List<Msg> l : dms.values()) l.removeIf(m -> m.id == messageId);
+    }
+
+    public void deleteRoomMsgForMe(long roomId, long messageId) throws Exception {
+        lag();
+        List<Msg> l = roomMsgs.get(roomId);
+        if (l != null) l.removeIf(m -> m.id == messageId);
+    }
+
     public ForwardResult forwardMessage(long messageId, String sourceType, List<String> friendUsernames, List<Long> roomIds) throws Exception {
         lag();
         ForwardResult fr = new ForwardResult();
@@ -355,6 +366,26 @@ public class DemoBackend implements Backend {
     }
 
     public void joinRoom(long id) { if (!myRooms.contains(id)) myRooms.add(id); }
+
+    public void addRoomMember(long roomId, String username) throws Exception {
+        lag();
+        if (username == null || username.trim().isEmpty()) throw new ApiException(400, "Tên người dùng không hợp lệ");
+    }
+
+    public void renameRoom(long roomId, String name) throws Exception {
+        lag();
+        if (name == null || name.trim().isEmpty()) throw new ApiException(400, "Tên nhóm không hợp lệ");
+        for (Room r : rooms) if (r.id == roomId) { r.name = name.trim(); return; }
+    }
+
+    public void leaveRoom(long roomId) throws Exception {
+        lag();
+        myRooms.remove(roomId);
+    }
+
+    public void kickRoomMember(long roomId, String username) throws Exception {
+        lag();
+    }
 
     public List<String> roomMembers(long id) {
         List<String> l = new ArrayList<String>();

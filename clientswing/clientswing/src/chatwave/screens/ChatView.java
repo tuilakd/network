@@ -824,14 +824,30 @@ public class ChatView extends Bg {
         return row;
     }
 
-    private void deleteForSelf(Msg m) {
+    private void deleteForSelf(final Msg m) {
         if (m.id == playingId) {
             player.stop();
             setPlayingUi(-1, 0);
         }
-        hiddenIds.add(m.id);
-        nav.overlay().toast("Đã xóa tin nhắn ở phía bạn", false);
-        poll(false);
+        final boolean isDm = dmUser != null;
+        final long rid = room != null ? room.id : 0L;
+        Async.run(new java.util.concurrent.Callable<Boolean>() {
+            public Boolean call() throws Exception {
+                if (isDm) Session.backend.deleteDmForMe(m.id);
+                else if (rid > 0) Session.backend.deleteRoomMsgForMe(rid, m.id);
+                return true;
+            }
+        }, new Async.Ok<Boolean>() {
+            public void accept(Boolean ok) {
+                hiddenIds.add(m.id);
+                nav.overlay().toast("Đã xóa tin nhắn ở phía bạn", false);
+                poll(false);
+            }
+        }, new Async.Fail() {
+            public void accept(Exception e) {
+                nav.overlay().toast(e.getMessage(), true);
+            }
+        });
     }
 
     private void askRecall(final Msg m) {
@@ -1253,16 +1269,72 @@ public class ChatView extends Bg {
                     }
                 }, null);
             } else if (room != null) {
+                final long rid = room.id;
                 content.add(avatarBlock(room.name, true));
                 content.add(Box.createVerticalStrut(12));
                 content.add(label(room.name, Theme.font(Font.BOLD, 18f), false));
                 content.add(label("Tạo bởi " + room.createdBy, Theme.font(Font.PLAIN, 13f), true));
-                content.add(Box.createVerticalStrut(18));
+                content.add(Box.createVerticalStrut(10));
+                JPanel roomActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+                roomActions.setOpaque(false);
+                roomActions.setAlignmentX(0f);
+                roomActions.add(new FButton("Đổi tên", null, FButton.Kind.GHOST, new Runnable() {
+                    public void run() {
+                        Dialogs.prompt(nav.overlay(), "Đổi tên nhóm", "Nhập tên nhóm mới", "Lưu", new Dialogs.TextOk() {
+                            public void accept(final String newName) {
+                                final String trimmed = newName == null ? "" : newName.trim();
+                                if (trimmed.isEmpty()) { nav.overlay().toast("Tên nhóm không được để trống", true); return; }
+                                Async.run(new java.util.concurrent.Callable<Boolean>() {
+                                    public Boolean call() throws Exception {
+                                        Session.backend.renameRoom(rid, trimmed);
+                                        return true;
+                                    }
+                                }, new Async.Ok<Boolean>() {
+                                    public void accept(Boolean b) {
+                                        if (room != null && room.id == rid) {
+                                            room.name = trimmed;
+                                            header.set(trimmed, "Nhóm trò chuyện", true);
+                                        }
+                                        drawer.build();
+                                        if (onChanged != null) onChanged.run();
+                                        nav.overlay().toast("Đã đổi tên nhóm", false);
+                                    }
+                                }, new Async.Fail() {
+                                    public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); }
+                                });
+                            }
+                        });
+                    }
+                }));
+                roomActions.add(new FButton("+ Thành viên", null, FButton.Kind.GHOST, new Runnable() {
+                    public void run() {
+                        Dialogs.prompt(nav.overlay(), "Thêm thành viên", "Nhập username muốn thêm", "Thêm", new Dialogs.TextOk() {
+                            public void accept(final String uname) {
+                                final String u = uname == null ? "" : uname.trim();
+                                if (u.isEmpty()) { nav.overlay().toast("Vui lòng nhập username", true); return; }
+                                Async.run(new java.util.concurrent.Callable<Boolean>() {
+                                    public Boolean call() throws Exception {
+                                        Session.backend.addRoomMember(rid, u);
+                                        return true;
+                                    }
+                                }, new Async.Ok<Boolean>() {
+                                    public void accept(Boolean b) {
+                                        drawer.build();
+                                        nav.overlay().toast("Đã thêm " + u + " vào nhóm", false);
+                                    }
+                                }, new Async.Fail() {
+                                    public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); }
+                                });
+                            }
+                        });
+                    }
+                }));
+                content.add(roomActions);
+                content.add(Box.createVerticalStrut(14));
                 final JPanel mem = new JPanel();
                 mem.setOpaque(false);
                 mem.setLayout(new BoxLayout(mem, BoxLayout.Y_AXIS));
                 mem.setAlignmentX(0f);
-                final long rid = room.id;
                 content.add(sectionTitle("Thành viên"));
                 content.add(mem);
                 Async.run(new java.util.concurrent.Callable<List<String>>() {
@@ -1318,6 +1390,35 @@ public class ChatView extends Bg {
                 un.setMaximumSize(new Dimension(258, 42));
                 un.setAlignmentX(0f);
                 content.add(un);
+            } else if (room != null) {
+                content.add(Box.createVerticalStrut(22));
+                final long rid = room.id;
+                FButton leaveBtn = new FButton("Rời nhóm", Icons.TRASH, FButton.Kind.DANGER, new Runnable() {
+                    public void run() {
+                        Dialogs.confirm(nav.overlay(), "Rời khỏi nhóm?",
+                                "Bạn sẽ không còn nhận tin nhắn từ nhóm này nữa.", "Rời nhóm", true,
+                                new Runnable() {
+                                    public void run() {
+                                        Async.run(new java.util.concurrent.Callable<Boolean>() {
+                                            public Boolean call() throws Exception {
+                                                Session.backend.leaveRoom(rid);
+                                                return true;
+                                            }
+                                        }, new Async.Ok<Boolean>() {
+                                            public void accept(Boolean b) {
+                                                closeChat();
+                                                if (onChanged != null) onChanged.run();
+                                                nav.overlay().toast("Đã rời nhóm", false);
+                                            }
+                                        }, new Async.Fail() {
+                                            public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); }
+                                        });
+                                    }
+                                });
+                    }
+                });
+                leaveBtn.setAlignmentX(0f);
+                content.add(leaveBtn);
             }
             content.revalidate();
             content.repaint();
@@ -1357,6 +1458,8 @@ public class ChatView extends Bg {
         }
 
         private JComponent memberRow(final String name) {
+            JPanel row = new JPanel(new BorderLayout(8, 0));
+            row.setOpaque(false);
             JComponent c = new JComponent() {
                 @Override
                 protected void paintComponent(Graphics g0) {
@@ -1364,14 +1467,44 @@ public class ChatView extends Bg {
                     Avatar.paint(gg, name, 0, 4, 30, false, false);
                     gg.setFont(Theme.font(Font.PLAIN, 14f));
                     gg.setColor(Theme.text());
-                    gg.drawString(name + (name.equals(Session.me()) ? " (bạn)" : ""), 42, 24);
+                    String suffix = name.equals(Session.me()) ? " (bạn)" : "";
+                    if (room != null && name.equalsIgnoreCase(room.createdBy)) suffix += " • Trưởng nhóm";
+                    gg.drawString(name + suffix, 42, 24);
                     gg.dispose();
                 }
             };
-            c.setPreferredSize(new Dimension(258, 38));
-            c.setMaximumSize(new Dimension(258, 38));
-            c.setAlignmentX(0f);
-            return c;
+            row.add(c, BorderLayout.CENTER);
+            if (room != null && room.createdBy != null && room.createdBy.equalsIgnoreCase(Session.me())
+                    && !name.equalsIgnoreCase(room.createdBy)) {
+                final long rid = room.id;
+                FButton kickBtn = new FButton("Xóa", null, FButton.Kind.DANGER, new Runnable() {
+                    public void run() {
+                        Dialogs.confirm(nav.overlay(), "Xóa thành viên?",
+                                "Xóa " + name + " khỏi nhóm này?", "Xóa", true, new Runnable() {
+                                    public void run() {
+                                        Async.run(new java.util.concurrent.Callable<Boolean>() {
+                                            public Boolean call() throws Exception {
+                                                Session.backend.kickRoomMember(rid, name);
+                                                return true;
+                                            }
+                                        }, new Async.Ok<Boolean>() {
+                                            public void accept(Boolean b) {
+                                                drawer.build();
+                                                nav.overlay().toast("Đã xóa " + name + " khỏi nhóm", false);
+                                            }
+                                        }, new Async.Fail() {
+                                            public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); }
+                                        });
+                                    }
+                                });
+                    }
+                });
+                row.add(kickBtn, BorderLayout.EAST);
+            }
+            row.setPreferredSize(new Dimension(258, 38));
+            row.setMaximumSize(new Dimension(258, 38));
+            row.setAlignmentX(0f);
+            return row;
         }
     }
 

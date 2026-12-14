@@ -180,6 +180,14 @@ public class RemoteBackend implements Backend {
         catch (Models.ApiException e) { throw recallMissing(e); }
     }
 
+    public void deleteDmForMe(long messageId) throws Exception {
+        call("DELETE", "/api/direct-messages/" + messageId + "/for-me", null);
+    }
+
+    public void deleteRoomMsgForMe(long roomId, long messageId) throws Exception {
+        call("DELETE", "/api/rooms/" + roomId + "/messages/" + messageId + "/for-me", null);
+    }
+
     private static Models.ApiException recallMissing(Models.ApiException e) {
         if (e.status == 404 || e.status == 405) return new Models.ApiException(e.status, "Không thu hồi được (tin không tồn tại hoặc backend chưa hỗ trợ thu hồi tin nhắn)");
         return e;
@@ -289,6 +297,22 @@ public class RemoteBackend implements Backend {
     }
 
     public void joinRoom(long id) throws Exception { call("POST", "/api/rooms/" + id + "/join", null); }
+
+    public void addRoomMember(long roomId, String username) throws Exception {
+        call("POST", "/api/rooms/" + roomId + "/members", Json.map("username", username));
+    }
+
+    public void renameRoom(long roomId, String name) throws Exception {
+        call("PUT", "/api/rooms/" + roomId + "/name", Json.map("name", name));
+    }
+
+    public void leaveRoom(long roomId) throws Exception {
+        call("POST", "/api/rooms/" + roomId + "/leave", null);
+    }
+
+    public void kickRoomMember(long roomId, String username) throws Exception {
+        call("DELETE", "/api/rooms/" + roomId + "/members/" + enc(username), null);
+    }
 
     public List<String> roomMembers(long id) throws Exception {
         List<String> l = new ArrayList<String>();

@@ -32,12 +32,18 @@ public interface Backend {
     void recallDm(long messageId) throws Exception;
     /** Thu hồi tin nhắn trong nhóm do chính mình gửi. */
     void recallRoom(long roomId, long messageId) throws Exception;
+    void deleteDmForMe(long messageId) throws Exception;
+    void deleteRoomMsgForMe(long roomId, long messageId) throws Exception;
     ForwardResult forwardMessage(long messageId, String sourceType, List<String> friendUsernames, List<Long> roomIds) throws Exception;
 
     List<Room> myRooms() throws Exception;
     List<Room> allRooms() throws Exception;
     Room createRoom(String name, List<String> initialMembers) throws Exception;
     void joinRoom(long roomId) throws Exception;
+    void addRoomMember(long roomId, String username) throws Exception;
+    void renameRoom(long roomId, String name) throws Exception;
+    void leaveRoom(long roomId) throws Exception;
+    void kickRoomMember(long roomId, String username) throws Exception;
     List<String> roomMembers(long roomId) throws Exception;
     List<Msg> roomHistory(long roomId) throws Exception;
     Msg sendRoom(long roomId, String content, String attUrl, String attType) throws Exception;
