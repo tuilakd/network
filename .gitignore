@@ -87,3 +87,6 @@ uploads/
 
 # Cấu hình cục bộ chứa mật khẩu / secret
 application-local.properties
+.env
+.env.*
+!.env.example

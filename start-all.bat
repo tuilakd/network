@@ -3,6 +3,14 @@ chcp 65001 >nul
 title Mini Messenger & ChatWave - Khoi Chay Toan Bo
 cd /d "%~dp0"
 
+if not exist ".env" (
+    copy /Y ".env.example" ".env" >nul
+    echo [THONG BAO] Da tao file .env tu .env.example.
+    echo Hay mo file .env, dien DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD, MAIL_USERNAME, MAIL_PASSWORD roi chay lai.
+    pause
+    exit /b 1
+)
+
 echo ========================================================
 echo   HE THONG MINI MESSENGER & CHATWAVE - KHOI CHAY NHANH
 echo ========================================================
@@ -40,7 +48,7 @@ echo - Backend API:  http://localhost:8080
 echo - Web Demo:     http://localhost:8080/index.html
 echo - Web Admin:    http://localhost:8080/admin.html
 echo - phpMyAdmin:   http://localhost:8081 (neu dung Docker)
-echo - Tai khoan:    admin / admin123
+echo - Tai khoan:    admin (mat khau theo ADMIN_PASSWORD trong .env)
 echo ========================================================
 echo.
 pause

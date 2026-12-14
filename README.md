@@ -139,17 +139,28 @@ Mở MySQL Workbench, DBeaver hoặc Terminal chạy lệnh:
 CREATE DATABASE networkdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 3. Biến môi trường khuyến nghị
-Mặc định hệ thống sử dụng cấu hình trong `network-backend/src/main/resources/application.properties`. Bạn có thể thiết lập biến môi trường tương ứng:
+### 3. Biến môi trường & file `.env`
+Hệ thống nạp biến môi trường từ file `.env` ở thư mục gốc (hoặc biến môi trường hệ điều hành khi deploy).
 
-| Biến môi trường | Mô tả | Giá trị mặc định |
+1. Sao chép `.env.example` thành `.env`:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Điền đầy đủ các biến **bắt buộc** (`DB_PASSWORD`, `JWT_SECRET`, `ADMIN_PASSWORD`) và cấu hình mail (`MAIL_USERNAME`, `MAIL_PASSWORD` — có thể để trống khi dev để OTP in ra console).
+
+| Biến môi trường | Mô tả | Mặc định |
 |---|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | Địa chỉ, cổng, tên DB MySQL | `localhost`, `3306`, `networkdb` |
 | `DB_USERNAME` | Tài khoản MySQL | `root` |
-| `DB_PASSWORD` | Mật khẩu MySQL | `admin` |
-| `JWT_SECRET` | Khóa bí mật ký JWT | `dev-only-jwt-secret-change-me-...` |
-| `ADMIN_PASSWORD` | Mật khẩu tài khoản admin khởi tạo | `admin123` |
-| `MAIL_USERNAME` | Gmail dùng gửi mã OTP | Trống *(in ra console nếu chưa cấu hình)* |
-| `MAIL_PASSWORD` | Mật khẩu ứng dụng 16 ký tự Gmail | Trống |
+| `DB_PASSWORD` | Mật khẩu MySQL *(bắt buộc)* | Không có mặc định |
+| `JWT_SECRET` | Khóa bí mật ký JWT tối thiểu 32 ký tự *(bắt buộc)* | Không có mặc định |
+| `ADMIN_PASSWORD` | Mật khẩu tài khoản `admin` khởi tạo *(bắt buộc)* | Không có mặc định |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Gmail & App Password 16 ký tự (không dấu cách) | Không có mặc định (để trống = in console) |
+| `CORS_ALLOWED_ORIGINS`, `WS_ALLOWED_ORIGINS` | Origin cho phép CORS & WebSocket | `http://localhost:*,http://127.0.0.1:*` |
+| `JPA_SHOW_SQL` | Bật/tắt in câu SQL ra log | `false` |
+
+#### Deploy lên dịch vụ Cloud (Render, Railway, VPS, Docker...)
+Khi deploy, **không cần tạo file `.env` trên server**. Hãy khai báo trực tiếp các biến môi trường trên bảng điều khiển (Dashboard / Environment Variables) của dịch vụ cloud. Khi biến hệ thống đã được đặt, `application.properties` tự động đọc mà không cần file `.env`.
 
 ---
 
@@ -224,9 +235,9 @@ Sau khi Backend khởi động, bạn có thể truy cập các trang tĩnh qua 
 
 Hệ thống được cấu hình tự động tạo tài khoản Quản trị viên (`ADMIN`) khi khởi động lần đầu nếu cơ sở dữ liệu chưa có:
 
-| Tên đăng nhập | Mật khẩu mặc định | Vai trò (Role) | Chú thích |
+| Tên đăng nhập | Mật khẩu | Vai trò (Role) | Chú thích |
 |---|---|---|---|
-| `admin` | `admin123` | `ROLE_ADMIN` | Có toàn quyền truy cập trang quản trị, đổi role user, xem log |
+| `admin` | Theo biến `ADMIN_PASSWORD` trong `.env` | `ROLE_ADMIN` | Có toàn quyền truy cập trang quản trị, đổi role user, xem log |
 
 ---
 

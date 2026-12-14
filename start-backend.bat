@@ -3,6 +3,14 @@ chcp 65001 >nul
 title Mini Messenger - Backend Server
 cd /d "%~dp0"
 
+if not exist ".env" (
+    copy /Y ".env.example" ".env" >nul
+    echo [THONG BAO] Da tao file .env tu .env.example.
+    echo Hay mo file .env, dien DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD, MAIL_USERNAME, MAIL_PASSWORD roi chay lai.
+    pause
+    exit /b 1
+)
+
 echo ========================================================
 echo       KHOI DONG BACKEND SERVER (SPRING BOOT)
 echo ========================================================
