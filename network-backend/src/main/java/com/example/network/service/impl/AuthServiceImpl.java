@@ -41,6 +41,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(request.getUsername());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(com.example.network.entity.enums.UserRole.USER);
         User saved = userRepository.save(user);
 
         // Khởi tạo hồ sơ cá nhân ban đầu cho tài khoản mới

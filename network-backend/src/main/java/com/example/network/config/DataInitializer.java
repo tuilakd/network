@@ -42,8 +42,8 @@ public class DataInitializer implements CommandLineRunner {
         } else {
             User admin = found.get();
             boolean changed = false;
-            if (!"ADMIN".equals(admin.getRole())) {
-                admin.setRole(UserRole.valueOf("ADMIN"));
+            if (admin.getRole() != UserRole.ADMIN) {
+                admin.setRole(UserRole.ADMIN);
                 changed = true;
             }
             if (admin.getEmail() == null) {

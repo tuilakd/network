@@ -27,10 +27,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Không tìm thấy user: " + username);
         }
         User u = found.get();
+        String roleName = u.getRole() != null ? u.getRole().name() : com.example.network.entity.enums.UserRole.USER.name();
         return org.springframework.security.core.userdetails.User
                 .withUsername(u.getUsername())
                 .password(u.getPassword())
-                .roles(String.valueOf(u.getRole()))
+                .roles(roleName)
                 .build();
     }
 }
