@@ -15,6 +15,12 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             "ORDER BY m.sentAt DESC")
     List<ChatMessage> findByRoomIdVisibleForUser(@Param("roomId") Long roomId, @Param("username") String username, Pageable pageable);
 
+    @Query("SELECT m.id FROM ChatMessage m WHERE m.sender = :sender")
+    List<Long> findIdsBySender(@Param("sender") String sender);
+
+    @Query("SELECT DISTINCT m.attachmentUrl FROM ChatMessage m WHERE m.attachmentUrl IS NOT NULL")
+    List<String> findAllAttachmentUrls();
+
     void deleteBySender(String sender);
     void deleteByRoomId(Long roomId);
 }

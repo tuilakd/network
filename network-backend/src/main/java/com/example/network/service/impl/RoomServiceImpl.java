@@ -12,9 +12,9 @@ import com.example.network.exception.ResourceNotFoundException;
 import com.example.network.exception.code.DomainCode;
 import com.example.network.repository.*;
 import com.example.network.service.RoomService;
+import com.example.network.service.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +30,7 @@ public class RoomServiceImpl implements RoomService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
     private final ChatMessageRepository messageRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final WebSocketEventPublisher wsPublisher;
 
     @Override
     @Transactional
@@ -256,6 +256,6 @@ public class RoomServiceImpl implements RoomService {
     }
 
     private void sendWs(String destination, Object payload) {
-        messagingTemplate.convertAndSend(destination, payload);
+        wsPublisher.publishAfterCommit(destination, payload);
     }
 }

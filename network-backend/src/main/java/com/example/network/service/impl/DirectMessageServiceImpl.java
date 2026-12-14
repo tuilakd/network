@@ -13,13 +13,11 @@ import com.example.network.repository.FriendshipRepository;
 import com.example.network.repository.UserRepository;
 import com.example.network.service.DirectMessageService;
 import com.example.network.service.FileStorageService;
+import com.example.network.service.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +31,7 @@ public class DirectMessageServiceImpl implements DirectMessageService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final WebSocketEventPublisher wsPublisher;
 
     @Override
     @Transactional
@@ -79,21 +77,8 @@ public class DirectMessageServiceImpl implements DirectMessageService {
         DirectMessageResponse response = DirectMessageResponse.from(saved);
 
         // Chỉ phát WebSocket sau khi transaction đã commit thành công xuống DB
-        Runnable broadcastTask = () -> {
-            messagingTemplate.convertAndSend("/topic/direct." + canonicalRecipient, response);
-            messagingTemplate.convertAndSend("/topic/direct." + canonicalSender, response);
-        };
-
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    broadcastTask.run();
-                }
-            });
-        } else {
-            broadcastTask.run();
-        }
+        wsPublisher.publishAfterCommit("/topic/direct." + canonicalRecipient, response);
+        wsPublisher.publishAfterCommit("/topic/direct." + canonicalSender, response);
 
         return response;
     }
@@ -179,9 +164,9 @@ public class DirectMessageServiceImpl implements DirectMessageService {
 
         DirectMessageResponse response = DirectMessageResponse.from(saved);
 
-        // Phát WebSocket tới cả người nhận và người gửi
-        messagingTemplate.convertAndSend("/topic/direct." + dm.getRecipient(), response);
-        messagingTemplate.convertAndSend("/topic/direct." + dm.getSender(), response);
+        // Phát WebSocket tới cả người nhận và người gửi sau khi commit
+        wsPublisher.publishAfterCommit("/topic/direct." + dm.getRecipient(), response);
+        wsPublisher.publishAfterCommit("/topic/direct." + dm.getSender(), response);
 
         return response;
     }

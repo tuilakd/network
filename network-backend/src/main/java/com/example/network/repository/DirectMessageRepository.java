@@ -22,6 +22,9 @@ public interface DirectMessageRepository extends JpaRepository<DirectMessage, Lo
             "ORDER BY dm.sentAt DESC")
     List<DirectMessage> findBetweenUsersVisible(@Param("u1") String u1, @Param("u2") String u2, Pageable pageable);
 
+    @Query("SELECT DISTINCT dm.attachmentUrl FROM DirectMessage dm WHERE dm.attachmentUrl IS NOT NULL")
+    List<String> findAllAttachmentUrls();
+
     long countBySenderAndRecipientAndIsReadFalse(String sender, String recipient);
     void deleteBySenderOrRecipient(String sender, String recipient);
 }

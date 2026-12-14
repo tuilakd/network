@@ -1,8 +1,10 @@
 package com.example.network.service.impl;
 
+import com.example.network.entity.ChatRoom;
+import com.example.network.entity.RoomMember;
+import com.example.network.entity.User;
 import com.example.network.entity.enums.UserRole;
 import com.example.network.entity.response.UserSummary;
-import com.example.network.entity.User;
 import com.example.network.exception.BadRequestException;
 import com.example.network.exception.NetError;
 import com.example.network.exception.ResourceNotFoundException;
@@ -28,6 +30,9 @@ public class AdminServiceImpl implements AdminService {
     private final FriendshipRepository friendshipRepository;
     private final DirectMessageRepository directMessageRepository;
     private final ChatMessageRepository chatMessageRepository;
+    private final ChatMessageDeletionRepository chatMessageDeletionRepository;
+    private final ChatRoomRepository roomRepository;
+    private final PasswordResetOtpRepository passwordResetOtpRepository;
     private final DataRepository dataRepository;
     private final UserProfileRepository profileRepository;
 
@@ -60,9 +65,32 @@ public class AdminServiceImpl implements AdminService {
         }
         String name = user.getUsername();
         memberRepository.deleteByUsername(name);
+
+        // Chuyển quyền trưởng nhóm cho thành viên còn lại, hoặc xóa phòng nếu trống
+        for (ChatRoom room : roomRepository.findByCreatedBy(name)) {
+            List<RoomMember> remaining = memberRepository.findByRoomId(room.getId());
+            if (remaining.isEmpty()) {
+                chatMessageRepository.deleteByRoomId(room.getId());
+                roomRepository.delete(room);
+            } else {
+                room.setCreatedBy(remaining.get(0).getUsername());
+                roomRepository.save(room);
+            }
+        }
+
         friendshipRepository.deleteByRequesterOrAddressee(name, name);
         directMessageRepository.deleteBySenderOrRecipient(name, name);
+
+        List<Long> sentMsgIds = chatMessageRepository.findIdsBySender(name);
+        if (!sentMsgIds.isEmpty()) {
+            chatMessageDeletionRepository.deleteByMessageIdIn(sentMsgIds);
+        }
+        chatMessageDeletionRepository.deleteByUsername(name);
         chatMessageRepository.deleteBySender(name);
+
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            passwordResetOtpRepository.deleteByEmail(user.getEmail().trim().toLowerCase());
+        }
         dataRepository.deleteByOwner(name);
         profileRepository.deleteByUsername(name);
         userRepository.delete(user);

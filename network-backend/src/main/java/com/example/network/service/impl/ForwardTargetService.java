@@ -7,13 +7,11 @@ import com.example.network.entity.response.DirectMessageResponse;
 import com.example.network.exception.AppException;
 import com.example.network.exception.code.DomainCode;
 import com.example.network.repository.*;
+import com.example.network.service.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Optional;
 
@@ -30,7 +28,7 @@ public class ForwardTargetService {
     private final ChatRoomRepository chatRoomRepository;
     private final RoomMemberRepository roomMemberRepository;
     private final ChatMessageRepository chatMessageRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final WebSocketEventPublisher wsPublisher;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void forwardToFriend(String sender, Long sourceMsgId, String content, String attUrl, String attType, String targetUsername) {
@@ -63,10 +61,8 @@ public class ForwardTargetService {
         DirectMessage saved = directMessageRepository.save(dm);
 
         DirectMessageResponse resp = DirectMessageResponse.from(saved);
-        afterCommit(() -> {
-            messagingTemplate.convertAndSend("/topic/direct." + canonicalTarget, resp);
-            messagingTemplate.convertAndSend("/topic/direct." + canonicalSender, resp);
-        });
+        wsPublisher.publishAfterCommit("/topic/direct." + canonicalTarget, resp);
+        wsPublisher.publishAfterCommit("/topic/direct." + canonicalSender, resp);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -88,19 +84,6 @@ public class ForwardTargetService {
         ChatMessage saved = chatMessageRepository.save(msg);
 
         ChatMessageResponse resp = ChatMessageResponse.from(saved);
-        afterCommit(() -> messagingTemplate.convertAndSend("/topic/room." + roomId, resp));
-    }
-
-    private void afterCommit(Runnable task) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
+        wsPublisher.publishAfterCommit("/topic/room." + roomId, resp);
     }
 }

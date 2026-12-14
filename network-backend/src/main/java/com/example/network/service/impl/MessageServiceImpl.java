@@ -11,10 +11,10 @@ import com.example.network.repository.ChatMessageRepository;
 import com.example.network.service.FileStorageService;
 import com.example.network.service.MessageService;
 import com.example.network.service.RoomService;
+import com.example.network.service.WebSocketEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +33,7 @@ public class MessageServiceImpl implements MessageService {
     private final ChatMessageDeletionRepository chatMessageDeletionRepository;
     private final RoomService roomService;
     private final FileStorageService fileStorageService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final WebSocketEventPublisher wsPublisher;
 
     @Override
     @Transactional
@@ -58,8 +58,8 @@ public class MessageServiceImpl implements MessageService {
         ChatMessage saved = messageRepository.save(message);
         ChatMessageResponse response = ChatMessageResponse.from(saved);
 
-        // Phát cho mọi người đang mở phòng (WebSocket)
-        messagingTemplate.convertAndSend("/topic/room." + roomId, response);
+        // Phát cho mọi người đang mở phòng (WebSocket) sau khi commit
+        wsPublisher.publishAfterCommit("/topic/room." + roomId, response);
         return response;
     }
 
@@ -108,8 +108,8 @@ public class MessageServiceImpl implements MessageService {
         ChatMessage saved = messageRepository.save(message);
         ChatMessageResponse response = ChatMessageResponse.from(saved);
 
-        // Bắn WebSocket thông báo tin nhắn đã thu hồi tới cả phòng
-        messagingTemplate.convertAndSend("/topic/room." + roomId, response);
+        // Bắn WebSocket thông báo tin nhắn đã thu hồi tới cả phòng sau khi commit
+        wsPublisher.publishAfterCommit("/topic/room." + roomId, response);
         return response;
     }
 
