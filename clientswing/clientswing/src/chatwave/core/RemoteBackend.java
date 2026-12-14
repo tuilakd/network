@@ -32,6 +32,10 @@ public class RemoteBackend implements Backend {
         this.base = b;
     }
 
+    public String getBaseUrl() { return base; }
+    public String getToken() { return token; }
+    public String getUsername() { return me; }
+
     // ---------------- HTTP ----------------
     private Object call(String method, String path, Object body) throws Exception {
         HttpURLConnection c = open(method, path);

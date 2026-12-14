@@ -30,6 +30,7 @@ public class MainPanel extends Bg {
     private final SegTabs tabs = new SegTabs("Tin nhắn", "Nhóm", "Lời mời");
     private final FField search = new FField("Tìm kiếm", Icons.SEARCH, false);
     private final javax.swing.Timer poll;
+    private StompSignalClient stomp;
     private final SideHeader head = new SideHeader();
 
     private List<Friend> friends = new ArrayList<Friend>();
@@ -121,12 +122,48 @@ public class MainPanel extends Bg {
     }
 
     public void start() {
+        poll.setDelay(3000);
         refresh();
         poll.start();
+        if (Session.backend instanceof RemoteBackend) {
+            RemoteBackend rb = (RemoteBackend) Session.backend;
+            stomp = new StompSignalClient(
+                    rb.getBaseUrl(),
+                    rb.getToken(),
+                    rb.getUsername(),
+                    new StompSignalClient.SignalListener() {
+                        public void onSignal() {
+                            refresh();
+                            chat.poll(false);
+                        }
+                    },
+                    new StompSignalClient.ConnectionListener() {
+                        public void onConnectionChanged(boolean connected) {
+                            poll.setDelay(connected ? 20000 : 3000);
+                        }
+                    });
+            stomp.start();
+        }
     }
 
     public void stop() {
         poll.stop();
+        poll.setDelay(3000);
+        if (stomp != null) {
+            stomp.stop();
+            stomp = null;
+        }
+    }
+
+    private void syncStompRooms() {
+        if (stomp == null) {
+            return;
+        }
+        List<Long> ids = new ArrayList<Long>();
+        for (Room r : mine) {
+            ids.add(r.id);
+        }
+        stomp.syncRooms(ids);
     }
 
     /* ---------- dữ liệu ---------- */
@@ -147,6 +184,7 @@ public class MainPanel extends Bg {
                 reqs = (List<Req>) d[1];
                 mine = (List<Room>) d[2];
                 all = (List<Room>) d[3];
+                syncStompRooms();
                 rebuild(false);
             }
         }, new Async.Fail() {
