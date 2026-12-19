@@ -98,4 +98,9 @@ public class SegTabs extends JComponent {
         }
         g.dispose();
     }
+    public void setSelected(int i) {
+    if (i < 0 || i >= labels.length || i == selected) return;
+    selected = i;
+    repaint();
+}
 }
