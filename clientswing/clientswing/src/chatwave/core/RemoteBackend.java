@@ -421,6 +421,17 @@ public class RemoteBackend implements Backend {
         if (avatarUrl != null && !avatarUrl.isEmpty()) body.put("avatarUrl", avatarUrl);
         return profile(Json.obj(call("PUT", "/api/profile/me", body)));
     }
+    public List<String> searchUsers(String q) throws Exception {
+        List<String> out = new ArrayList<String>();
+        String kw = q == null ? "" : q.trim();
+        if (kw.length() < 2) return out;
+        Object res = call("GET", "/api/users/search?q=" + enc(kw), null);
+        for (Object o : Json.arr(res)) {
+            String u = Json.str(Json.obj(o), "username");
+            if (!u.isEmpty()) out.add(u);
+        }
+        return out;
+    }
 
     // ---------------- quản trị ----------------
     public List<AdminUser> adminUsers() throws Exception {
@@ -474,5 +485,9 @@ public class RemoteBackend implements Backend {
             l.add(r);
         }
         return l;
+    }
+    public int cleanupRequestLogs(int days) throws Exception {
+        Map<String, Object> res = Json.obj(call("DELETE", "/api/logs/cleanup?days=" + Math.max(1, days), null));
+        return (int) Json.num(res, "deleted");
     }
 }

@@ -451,6 +451,20 @@ public class DemoBackend implements Backend {
         if (avatarUrl != null && !avatarUrl.isEmpty()) p.avatarUrl = avatarUrl;
         return p;
     }
+    public List<String> searchUsers(String q) throws Exception {
+        lag();
+        List<String> out = new ArrayList<String>();
+        String kw = q == null ? "" : q.trim().toLowerCase();
+        if (kw.length() < 2) return out;
+        for (AdminUser u : users) {
+            if (u.username.equalsIgnoreCase(me)) continue;
+            if (u.username.toLowerCase().contains(kw)) {
+                out.add(u.username);
+                if (out.size() >= 10) break;
+            }
+        }
+        return out;
+    }
 
     public List<AdminUser> adminUsers() { return new ArrayList<AdminUser>(users); }
 
@@ -491,5 +505,9 @@ public class DemoBackend implements Backend {
             l.add(e);
         }
         return l;
+    }
+    public int cleanupRequestLogs(int days) throws Exception {
+        lag();
+        return 0;
     }
 }

@@ -13,4 +13,11 @@ public interface RequestLogRepository extends JpaRepository<RequestLog, Long> {
     @Modifying
     @Query("DELETE FROM RequestLog r WHERE r.createdAt < :time")
     int deleteOlderThan(@Param("time") LocalDateTime time);
+
+    @Query(value = "SELECT r.id FROM request_logs r ORDER BY r.id DESC LIMIT 1 OFFSET :offset", nativeQuery = true)
+    Long findCutoffId(@Param("offset") int offset);
+
+    @Modifying
+    @Query("DELETE FROM RequestLog r WHERE r.id < :cutoffId")
+    int deleteByIdLessThan(@Param("cutoffId") Long cutoffId);
 }

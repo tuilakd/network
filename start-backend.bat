@@ -16,10 +16,16 @@ echo       KHOI DONG BACKEND SERVER (SPRING BOOT)
 echo ========================================================
 echo.
 
+:: Tu dong sua JAVA_HOME neu duong dan hien tai khong ton tai
+if not exist "%JAVA_HOME%\bin\java.exe" (
+    set "JAVA_HOME=C:\Users\admin\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2"
+)
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+
 :: 1. Kiem tra Java
-java -version >nul 2>&1
+"%JAVA_HOME%\bin\java.exe" -version >nul 2>&1
 if %errorlevel% neq 0 (
-    echo [LOI] Khong tim thay Java! Vui long cai dat JDK 17 tro len.
+    echo [LOI] Khong tim thay Java! Vui long kiem tra lai duong dan JAVA_HOME trong file .bat.
     pause
     exit /b 1
 )

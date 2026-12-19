@@ -90,3 +90,5 @@ application-local.properties
 .env
 .env.*
 !.env.example
+.kilo/
+network-backend/bin/

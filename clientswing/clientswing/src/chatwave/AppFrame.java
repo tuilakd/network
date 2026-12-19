@@ -32,8 +32,11 @@ public class AppFrame extends JFrame implements Nav {
 
     public Overlay overlay() { return overlay; }
 
-    private void swap(JComponent c) {
-        if (main != null) { main.stop(); main = null; }
+    private void swap(JComponent c, boolean disposeMain) {
+        if (disposeMain && main != null) {
+            main.stop();
+            main = null;
+        }
         host.removeAll();
         FadePanel fp = new FadePanel(new BorderLayout());
         fp.add(c, BorderLayout.CENTER);
@@ -47,25 +50,24 @@ public class AppFrame extends JFrame implements Nav {
     public void showAuth() {
         Session.account = null;
         AuthPanel a = new AuthPanel(this);
-        swap(a);
+        swap(a, true); // đăng xuất: dừng poll + đóng WebSocket + xóa MainPanel
         a.focusFirst();
-    }
+    }   
 
     public void showMain() {
-        main = new MainPanel(this);
-        JComponent c = main;
-        host.removeAll();
-        FadePanel fp = new FadePanel(new BorderLayout());
-        fp.add(c, BorderLayout.CENTER);
-        host.add(fp, BorderLayout.CENTER);
-        host.revalidate();
-        host.repaint();
-        fp.playIn(320, 14);
-        main.start();
+        if (main == null) {
+            main = new MainPanel(this);
+        }
+        swap(main, false);
+        main.start(); // gọi lại refresh() + nối lại STOMP khi quay lại màn hình chat
     }
 
-    public void showAdmin() { swap(new AdminPanel(this)); }
-
+    public void showAdmin() {
+        if (main != null) {
+            main.stop(); // tạm dừng poll & đóng WebSocket khi đang ở trang admin
+        }
+        swap(new AdminPanel(this), false);
+    }
     public void toggleTheme() {
         Theme.dark = !Theme.dark;
         prefs.putBoolean("dark", Theme.dark);

@@ -211,31 +211,42 @@ public class MainPanel extends Bg {
     private javax.swing.Timer lookupTimer;
 
     private void lookup(final String name) {
-        if (name.equalsIgnoreCase(lookupName)) return; // đã tra / đang tra tên này
+        if (name.length() < 2) {
+            lookupName = name;
+            lookupState = 0;
+            if (lookupTimer != null) lookupTimer.stop();
+            return;
+        }
+        if (name.equalsIgnoreCase(lookupName)) return;
         lookupName = name;
         lookupState = LOOKUP_CHECKING;
-        if (lookupTimer != null) lookupTimer.stop();
-        lookupTimer = new javax.swing.Timer(350, new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                Async.run(new java.util.concurrent.Callable<Boolean>() {
-                    public Boolean call() throws Exception {
-                        Session.backend.profile(name);
-                        return true;
-                    }
-                }, new Async.Ok<Boolean>() {
-                    public void accept(Boolean b) { finishLookup(name, LOOKUP_FOUND); }
-                }, new Async.Fail() {
-                    public void accept(Exception ex) {
-                        boolean notFound = ex instanceof Models.ApiException
-                                && (((Models.ApiException) ex).status == 404 || ((Models.ApiException) ex).status == 400);
-                        // lỗi mạng/máy chủ: vẫn cho thử kết bạn, máy chủ sẽ báo lỗi cụ thể
-                        finishLookup(name, notFound ? LOOKUP_MISSING : LOOKUP_FOUND);
-                    }
-                });
-            }
-        });
-        lookupTimer.setRepeats(false);
-        lookupTimer.start();
+        if (lookupTimer == null) {
+            lookupTimer = new javax.swing.Timer(450, new java.awt.event.ActionListener() {
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    final String target = lookupName;
+                    if (target.length() < 2) return;
+                    Async.run(new java.util.concurrent.Callable<List<String>>() {
+                        public List<String> call() throws Exception {
+                            return Session.backend.searchUsers(target);
+                        }
+                    }, new Async.Ok<List<String>>() {
+                        public void accept(List<String> list) {
+                            boolean found = false;
+                            for (String u : list) {
+                                if (u.equalsIgnoreCase(target)) { found = true; break; }
+                            }
+                            finishLookup(target, found ? LOOKUP_FOUND : LOOKUP_MISSING);
+                        }
+                    }, new Async.Fail() {
+                        public void accept(Exception ex) {
+                            finishLookup(target, LOOKUP_MISSING);
+                        }
+                    });
+                }
+            });
+            lookupTimer.setRepeats(false);
+        }
+        lookupTimer.restart();
     }
 
     private void finishLookup(String name, int state) {
@@ -758,128 +769,112 @@ public class MainPanel extends Bg {
             }
         };
 
-        renderEmpty.accept("Nhập tên người dùng để tìm");
+        renderEmpty.accept("Nhập ít nhất 2 ký tự để tìm");
 
         final Runnable doSearch = new Runnable() {
             public void run() {
                 final String q = queryField.getText().trim();
                 lastQuery[0] = q;
-                if (q.isEmpty()) {
-                    renderEmpty.accept("Nhập tên người dùng để tìm");
+                if (q.length() < 2) {
+                    renderEmpty.accept("Nhập ít nhất 2 ký tự để tìm");
                     return;
                 }
                 renderEmpty.accept("Đang tìm...");
-                Async.run(new java.util.concurrent.Callable<Profile>() {
-                    public Profile call() throws Exception {
-                        return Session.backend.profile(q);
+                Async.run(new java.util.concurrent.Callable<List<String>>() {
+                    public List<String> call() throws Exception {
+                        return Session.backend.searchUsers(q);
                     }
-                }, new Async.Ok<Profile>() {
-                    public void accept(final Profile p) {
-                        if (!q.equals(lastQuery[0]))
+                }, new Async.Ok<List<String>>() {
+                    public void accept(final List<String> found) {
+                        if (!q.equals(lastQuery[0])) return;
+                        if (found.isEmpty()) {
+                            renderEmpty.accept("Không tìm thấy người dùng nào");
                             return;
-                        resultBox.removeAll();
-                        JPanel row = new JPanel(new BorderLayout(10, 0));
-                        row.setOpaque(false);
-                        row.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(Theme.border(), 1),
-                                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
-
-                        JComponent av = new JComponent() {
-                            @Override
-                            protected void paintComponent(Graphics g0) {
-                                Graphics2D g = Gfx.g2(g0);
-                                Avatar.paint(g, p.username, p.avatarUrl, 0, 2, 36, false, false, null);
-                                g.dispose();
-                            }
-                        };
-                        av.setPreferredSize(new Dimension(38, 40));
-
-                        JPanel info = new JPanel();
-                        info.setOpaque(false);
-                        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-                        JLabel disp = new JLabel(p.display());
-                        disp.setFont(Theme.font(Font.BOLD, 14f));
-                        disp.setForeground(Theme.text());
-                        JLabel uname = new JLabel("@" + p.username);
-                        uname.setFont(Theme.font(Font.PLAIN, 12f));
-                        uname.setForeground(Theme.muted());
-                        info.add(disp);
-                        info.add(uname);
-
-                        boolean isMe = p.username.equalsIgnoreCase(Session.me());
-                        boolean isFriend = friendUsernames.contains(p.username.toLowerCase());
-                        final FButton actionBtn = new FButton(isMe ? "Bạn" : isFriend ? "Bạn bè" : "Kết bạn",
-                                isMe || isFriend ? FButton.Kind.SUBTLE : FButton.Kind.PRIMARY, null);
-                        actionBtn.setPreferredSize(new Dimension(96, 34));
-                        if (isMe || isFriend) {
-                            actionBtn.setEnabled(false);
-                        } else {
-                            actionBtn.setAction(new Runnable() {
-                                public void run() {
-                                    actionBtn.setLoading(true);
-                                    Async.run(new java.util.concurrent.Callable<Boolean>() {
-                                        public Boolean call() throws Exception {
-                                            Session.backend.sendRequest(p.username);
-                                            return true;
-                                        }
-                                    }, new Async.Ok<Boolean>() {
-                                        public void accept(Boolean b) {
-                                            actionBtn.setLoading(false);
-                                            actionBtn.setText("Đã gửi");
-                                            actionBtn.setEnabled(false);
-                                            ov.toast("Đã gửi lời mời tới " + p.username, false);
-                                        }
-                                    }, new Async.Fail() {
-                                        public void accept(Exception e) {
-                                            actionBtn.setLoading(false);
-                                            ov.toast(e.getMessage(), true);
-                                        }
-                                    });
-                                }
-                            });
                         }
+                        resultBox.removeAll();
+                        JPanel listBox = new JPanel();
+                        listBox.setOpaque(false);
+                        listBox.setLayout(new BoxLayout(listBox, BoxLayout.Y_AXIS));
+                        for (final String unameStr : found) {
+                            JPanel row = new JPanel(new BorderLayout(10, 0));
+                            row.setOpaque(false);
+                            row.setMaximumSize(new Dimension(360, 56));
+                            row.setBorder(BorderFactory.createCompoundBorder(
+                                    BorderFactory.createLineBorder(Theme.border(), 1),
+                                    BorderFactory.createEmptyBorder(8, 12, 8, 12)));
 
-                        row.add(av, BorderLayout.WEST);
-                        row.add(info, BorderLayout.CENTER);
-                        row.add(actionBtn, BorderLayout.EAST);
-                        resultBox.add(row, BorderLayout.CENTER);
+                            JLabel uname = new JLabel("@" + unameStr);
+                            uname.setFont(Theme.font(Font.BOLD, 14f));
+                            uname.setForeground(Theme.text());
+
+                            boolean isFriend = friendUsernames.contains(unameStr.toLowerCase());
+                            final FButton actionBtn = new FButton(isFriend ? "Bạn bè" : "Kết bạn",
+                                    isFriend ? FButton.Kind.SUBTLE : FButton.Kind.PRIMARY, null);
+                            actionBtn.setPreferredSize(new Dimension(96, 34));
+                            if (isFriend) {
+                                actionBtn.setEnabled(false);
+                            } else {
+                                actionBtn.setAction(new Runnable() {
+                                    public void run() {
+                                        actionBtn.setLoading(true);
+                                        Async.run(new java.util.concurrent.Callable<Boolean>() {
+                                            public Boolean call() throws Exception {
+                                                Session.backend.sendRequest(unameStr);
+                                                return true;
+                                            }
+                                        }, new Async.Ok<Boolean>() {
+                                            public void accept(Boolean b) {
+                                                actionBtn.setLoading(false);
+                                                actionBtn.setText("Đã gửi");
+                                                actionBtn.setEnabled(false);
+                                                ov.toast("Đã gửi lời mời tới " + unameStr, false);
+                                            }
+                                        }, new Async.Fail() {
+                                            public void accept(Exception e) {
+                                                actionBtn.setLoading(false);
+                                                ov.toast(e.getMessage(), true);
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                            row.add(uname, BorderLayout.CENTER);
+                            row.add(actionBtn, BorderLayout.EAST);
+                            listBox.add(row);
+                            listBox.add(Box.createVerticalStrut(6));
+                        }
+                        JScrollPane sp = ModernScroll.wrap(listBox);
+                        sp.setBorder(BorderFactory.createEmptyBorder());
+                        resultBox.add(sp, BorderLayout.CENTER);
                         resultBox.revalidate();
                         resultBox.repaint();
                     }
                 }, new Async.Fail() {
                     public void accept(Exception e) {
-                        if (!q.equals(lastQuery[0]))
-                            return;
+                        if (!q.equals(lastQuery[0])) return;
                         renderEmpty.accept("Không tìm thấy người dùng nào");
                     }
                 });
             }
         };
 
+        debounce[0] = new javax.swing.Timer(450, new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                doSearch.run();
+            }
+        });
+        debounce[0].setRepeats(false);
+
+        queryField.getInput().addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                debounce[0].stop();
+                doSearch.run();
+            }
+        });
         queryField.getInput().getDocument().addDocumentListener(new DocumentListener() {
-            private void trigger() {
-                if (debounce[0] != null)
-                    debounce[0].stop();
-                debounce[0] = new javax.swing.Timer(300, new java.awt.event.ActionListener() {
-                    public void actionPerformed(java.awt.event.ActionEvent e) {
-                        doSearch.run();
-                    }
-                });
-                debounce[0].setRepeats(false);
-                debounce[0].start();
-            }
-
-            public void insertUpdate(DocumentEvent e) {
-                trigger();
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                trigger();
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                trigger();
-            }
+            public void insertUpdate(DocumentEvent e) { debounce[0].restart(); }
+            public void removeUpdate(DocumentEvent e) { debounce[0].restart(); }
+            public void changedUpdate(DocumentEvent e) { debounce[0].restart(); }
         });
 
         ov.show(c);
@@ -1228,14 +1223,25 @@ public class MainPanel extends Bg {
     }
 
     /* ---------- tiêu đề thanh bên ---------- */
+    private boolean isAdmin() {
+        return Session.account != null && "ADMIN".equalsIgnoreCase(Session.account.role);
+    }
+
+    /* ---------- tiêu đề thanh bên ---------- */
     private final class SideHeader extends JComponent {
-        private final FButton theme, add, out;
+        private final FButton admin, theme, add, out;
         private boolean overAvatar;
 
         SideHeader() {
             setLayout(null);
             setPreferredSize(new Dimension(340, 74));
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
+            admin = FButton.icon(Icons.SHIELD, "Về trang quản trị", new Runnable() {
+                public void run() {
+                    nav.showAdmin();
+                }
+            });
+            admin.setVisible(isAdmin());
             theme = FButton.icon(Theme.dark ? Icons.SUN : Icons.MOON, "Sáng / tối", new Runnable() {
                 public void run() {
                     SettingsDialog.confirmTheme(nav, new Runnable() {
@@ -1255,6 +1261,7 @@ public class MainPanel extends Bg {
                     logout();
                 }
             });
+            add(admin);
             add(theme);
             add(add);
             add(out);
@@ -1262,7 +1269,7 @@ public class MainPanel extends Bg {
             addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mousePressed(java.awt.event.MouseEvent e) {
-                    if (e.getX() < 180)
+                    if (e.getX() < 155)
                         profile();
                 }
 
@@ -1275,7 +1282,7 @@ public class MainPanel extends Bg {
             addMouseMotionListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mouseMoved(java.awt.event.MouseEvent e) {
-                    boolean o = e.getX() < 180;
+                    boolean o = e.getX() < 155;
                     if (o != overAvatar) {
                         overAvatar = o;
                         setCursor(Cursor.getPredefinedCursor(o ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
@@ -1306,6 +1313,8 @@ public class MainPanel extends Bg {
             out.setBounds(getWidth() - 14 - 38, y, 38, 38);
             add.setBounds(getWidth() - 14 - 38 * 2 - 4, y, 38, 38);
             theme.setBounds(getWidth() - 14 - 38 * 3 - 8, y, 38, 38);
+            admin.setVisible(isAdmin());
+            admin.setBounds(getWidth() - 14 - 38 * 4 - 12, y, 38, 38);
         }
 
         @Override
@@ -1313,7 +1322,7 @@ public class MainPanel extends Bg {
             Graphics2D g = Gfx.g2(g0);
             if (overAvatar) {
                 g.setColor(Theme.hover());
-                g.fill(Gfx.rr(8, 8, 180, getHeight() - 16, 14));
+                g.fill(Gfx.rr(8, 8, 155, getHeight() - 16, 14));
             }
             Avatar.paint(g, Session.me(), myAvatarUrl, 16, 17, 40, true, false, new Runnable() {
                 public void run() {
@@ -1322,7 +1331,7 @@ public class MainPanel extends Bg {
             });
             g.setFont(Theme.font(Font.BOLD, 15f));
             g.setColor(Theme.text());
-            g.drawString(Gfx.ellipsize(Session.me(), g.getFontMetrics(), 110), 66, 35);
+            g.drawString(Gfx.ellipsize(Session.me(), g.getFontMetrics(), 85), 66, 35);
             g.setFont(Theme.font(Font.PLAIN, 12f));
             g.setColor(Theme.muted());
             g.drawString("Hồ sơ của bạn", 66, 53);
@@ -1330,3 +1339,4 @@ public class MainPanel extends Bg {
         }
     }
 }
+

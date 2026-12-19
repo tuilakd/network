@@ -53,6 +53,7 @@ public interface Backend {
 
     Profile profile(String username) throws Exception;
     Profile updateMyProfile(String fullName, String bio, String avatarUrl) throws Exception;
+    List<String> searchUsers(String q) throws Exception;
 
     // ----- quản trị (ROLE_ADMIN) -----
     List<AdminUser> adminUsers() throws Exception;
@@ -60,4 +61,5 @@ public interface Backend {
     void adminDeleteUser(long userId) throws Exception;
     List<ReqLog> requestLogs(int size) throws Exception;
     List<ErrLog> errorLogs(int size) throws Exception;
+    int cleanupRequestLogs(int days) throws Exception;
 }

@@ -19,7 +19,7 @@ public class AdminPanel extends Bg {
     private final DataTable errLogs = new DataTable(new String[]{"Thời gian", "Mã", "Loại lỗi", "Thông báo", "Đường dẫn", "Người dùng"}, new int[]{DataTable.MUTED, DataTable.STATUS, DataTable.TEXT, DataTable.TEXT, DataTable.MUTED, DataTable.TEXT}, new int[]{140, 70, 160, 300, 200, 110});
     private final CardLayout cards = new CardLayout();
     private final JPanel tableHost = new JPanel(cards);
-    private final FButton roleBtn, delBtn, refreshBtn;
+    private final FButton roleBtn, delBtn, cleanupBtn, refreshBtn;
     private final Stat sUsers = new Stat("Người dùng", Icons.USER), sReq = new Stat("Request gần đây", Icons.SHIELD), sErr = new Stat("Lỗi gần đây", Icons.INFO);
     private List<AdminUser> userData = new ArrayList<AdminUser>();
     private static final SimpleDateFormat FMT = new SimpleDateFormat("dd/MM HH:mm:ss");
@@ -46,20 +46,40 @@ public class AdminPanel extends Bg {
             }
         };
         top.setPreferredSize(new Dimension(100, 68));
-        final FButton theme = FButton.icon(Theme.dark ? Icons.SUN : Icons.MOON, "Sáng / tối", null);
-        theme.setAction(new Runnable() { public void run() { SettingsDialog.confirmTheme(AdminPanel.this.nav, new Runnable() { public void run() { theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON); } }); } });
-        final FButton out = new FButton("Đăng xuất", Icons.LOGOUT, FButton.Kind.SOFT, new Runnable() {
+        final FButton chatBtn = new FButton("Vào phần nhắn tin", FButton.Kind.SOFT, new Runnable() {
             public void run() {
-                Dialogs.confirm(AdminPanel.this.nav.overlay(), "Đăng xuất", "Bạn có chắc chắn muốn đăng xuất?", "Đăng xuất", true, new Runnable() {
-                    public void run() { try { Session.backend.logout(); } catch (Exception ignored) { } AdminPanel.this.nav.showAuth(); }
+                AdminPanel.this.nav.showMain();
+            }
+        });
+        final FButton theme = FButton.icon(Theme.dark ? Icons.SUN : Icons.MOON, "Sáng / tối", null);
+        theme.setAction(new Runnable() {
+            public void run() {
+                SettingsDialog.confirmTheme(AdminPanel.this.nav, new Runnable() {
+                    public void run() {
+                        theme.setIcon(Theme.dark ? Icons.SUN : Icons.MOON);
+                    }
                 });
             }
         });
-        top.add(theme); top.add(out);
+        final FButton out = new FButton("Đăng xuất", Icons.LOGOUT, FButton.Kind.SOFT, new Runnable() {
+            public void run() {
+                Dialogs.confirm(AdminPanel.this.nav.overlay(), "Đăng xuất", "Bạn có chắc chắn muốn đăng xuất?", "Đăng xuất", true, new Runnable() {
+                    public void run() {
+                        try { Session.backend.logout(); } catch (Exception ignored) { }
+                        AdminPanel.this.nav.showAuth();
+                    }
+                });
+            }
+        });
+        top.add(chatBtn); top.add(theme); top.add(out);
         top.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                theme.setBounds(top.getWidth() - 24 - 130 - 8 - 40, 14, 40, 40);
-                out.setBounds(top.getWidth() - 24 - 130, 14, 130, 40);
+                int outX = top.getWidth() - 24 - 130;
+                int themeX = outX - 8 - 40;
+                int chatX = themeX - 8 - 170;
+                chatBtn.setBounds(chatX, 14, 170, 40);
+                theme.setBounds(themeX, 14, 40, 40);
+                out.setBounds(outX, 14, 130, 40);
             }
         });
         add(top, BorderLayout.NORTH);
@@ -79,10 +99,12 @@ public class AdminPanel extends Bg {
         bar.add(tabs, BorderLayout.WEST);
         roleBtn = new FButton("Đổi quyền", Icons.SHIELDUSER, FButton.Kind.SOFT, new Runnable() { public void run() { changeRole(); } });
         delBtn = new FButton("Xóa", Icons.TRASH, FButton.Kind.DANGER, new Runnable() { public void run() { deleteUser(); } });
+        cleanupBtn = new FButton("Dọn log ngay", Icons.TRASH, FButton.Kind.SOFT, new Runnable() { public void run() { cleanupLogs(); } });
+        cleanupBtn.setVisible(false);
         refreshBtn = new FButton("Làm mới", Icons.SEARCH, FButton.Kind.GHOST, new Runnable() { public void run() { load(); } });
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
-        right.add(roleBtn); right.add(delBtn); right.add(refreshBtn);
+        right.add(roleBtn); right.add(delBtn); right.add(cleanupBtn); right.add(refreshBtn);
         bar.add(right, BorderLayout.EAST);
 
         Card tableCard = new Card(2, 16f, true);
@@ -102,7 +124,12 @@ public class AdminPanel extends Bg {
         add(center, BorderLayout.CENTER);
 
         tabs.setListener(new SegTabs.Listener() {
-            public void changed(int i) { cards.show(tableHost, String.valueOf(i)); roleBtn.setVisible(i == 0); delBtn.setVisible(i == 0); }
+            public void changed(int i) {
+                cards.show(tableHost, String.valueOf(i));
+                roleBtn.setVisible(i == 0);
+                delBtn.setVisible(i == 0);
+                cleanupBtn.setVisible(i == 1);
+            }
         });
         load();
     }
@@ -153,7 +180,15 @@ public class AdminPanel extends Bg {
             public void run() {
                 Async.run(new java.util.concurrent.Callable<Boolean>() {
                               public Boolean call() throws Exception { Session.backend.adminSetRole(u.id, next); return true; }
-                          }, new Async.Ok<Boolean>() { public void accept(Boolean b) { nav.overlay().toast("Đã cập nhật quyền", false); load(); } },
+                          }, new Async.Ok<Boolean>() {
+                              public void accept(Boolean b) {
+                                  String msg = "ADMIN".equalsIgnoreCase(next)
+                                          ? "Người này cần đăng nhập lại để thấy giao diện admin"
+                                          : "Đã cập nhật quyền";
+                                  nav.overlay().toast(msg, false);
+                                  load();
+                              }
+                          },
                         new Async.Fail() { public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); } });
             }
         });
@@ -171,6 +206,42 @@ public class AdminPanel extends Bg {
                         new Async.Fail() { public void accept(Exception e) { nav.overlay().toast(e.getMessage(), true); } });
             }
         });
+    }
+
+    private void cleanupLogs() {
+        String input = JOptionPane.showInputDialog(this, "Xóa các request log cũ hơn bao nhiêu ngày?", "30");
+        if (input == null) return;
+        final int days;
+        try {
+            days = Integer.parseInt(input.trim());
+            if (days < 1) throw new NumberFormatException();
+        } catch (NumberFormatException ex) {
+            nav.overlay().toast("Vui lòng nhập số ngày hợp lệ (>= 1)", true);
+            return;
+        }
+        Dialogs.confirm(nav.overlay(), "Dọn nhật ký request",
+                "Xóa tất cả bản ghi request_logs cũ hơn " + days + " ngày?",
+                "Dọn ngay", true, new Runnable() {
+                    public void run() {
+                        cleanupBtn.setLoading(true);
+                        Async.run(new java.util.concurrent.Callable<Integer>() {
+                            public Integer call() throws Exception {
+                                return Session.backend.cleanupRequestLogs(days);
+                            }
+                        }, new Async.Ok<Integer>() {
+                            public void accept(Integer deleted) {
+                                cleanupBtn.setLoading(false);
+                                nav.overlay().toast("Đã xóa " + deleted + " bản ghi log cũ hơn " + days + " ngày", false);
+                                load();
+                            }
+                        }, new Async.Fail() {
+                            public void accept(Exception e) {
+                                cleanupBtn.setLoading(false);
+                                nav.overlay().toast(e.getMessage(), true);
+                            }
+                        });
+                    }
+                });
     }
 
     /**

@@ -16,8 +16,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Filter ghi nhật ký mọi request HTTP (method, URL, IP, user, mã HTTP, thời gian xử lý)
- * vào cơ sở dữ liệu để phục vụ kiểm toán và quản trị.
+ * Filter ghi nhật ký request HTTP (method, URL, IP, user, mã HTTP, thời gian xử lý)
+ * vào cơ sở dữ liệu. Bỏ qua OPTIONS, /favicon.ico và các request GET thành công (< 400).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -30,7 +30,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.equals("/favicon.ico");
+        return "/favicon.ico".equals(path) || "OPTIONS".equalsIgnoreCase(request.getMethod());
     }
 
     @Override
@@ -41,25 +41,33 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, response);
         } finally {
-            try {
-                RequestLog log = new RequestLog();
-                log.setMethod(request.getMethod());
-                String url = request.getRequestURI();
-                if (request.getQueryString() != null) {
-                    url += "?" + request.getQueryString();
-                }
-                if (url.length() > 255) {
-                    url = url.substring(0, 255);
-                }
-                log.setUrl(url);
-                log.setIp(request.getRemoteAddr());
-                log.setUsername(extractUsername(request));
-                log.setStatus(response.getStatus());
-                log.setDurationMs(System.currentTimeMillis() - start);
-                logRepository.save(log);
-            } catch (Exception ignored) {
-                // lỗi ghi log không được làm hỏng request
+            int status = response.getStatus();
+            boolean skip = "GET".equalsIgnoreCase(request.getMethod()) && status < 400;
+            if (!skip) {
+                saveLog(request, status, System.currentTimeMillis() - start);
             }
+        }
+    }
+
+    private void saveLog(HttpServletRequest request, int status, long durationMs) {
+        try {
+            RequestLog log = new RequestLog();
+            log.setMethod(request.getMethod());
+            String url = request.getRequestURI();
+            if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
+                url += "?" + request.getQueryString();
+            }
+            if (url.length() > 255) {
+                url = url.substring(0, 255);
+            }
+            log.setUrl(url);
+            log.setIp(request.getRemoteAddr());
+            log.setUsername(extractUsername(request));
+            log.setStatus(status);
+            log.setDurationMs(durationMs);
+            logRepository.save(log);
+        } catch (Exception ignored) {
+            // lỗi ghi log không được làm hỏng request
         }
     }
 
