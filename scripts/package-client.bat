@@ -1,7 +1,7 @@
 @echo off
+cd /d "%~dp0.."
 chcp 65001 >nul
 title Dong Goi ChatWave.jar
-cd /d "%~dp0"
 
 echo ========================================================
 echo      DONG GOI CLIENT CHATWAVE (TUONG THICH JAVA 11+)

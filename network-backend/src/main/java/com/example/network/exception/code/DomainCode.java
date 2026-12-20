@@ -42,6 +42,7 @@ public enum DomainCode implements NetErrorCode {
     CANNOT_KICK_CREATOR("NET-028", "Không thể xóa trưởng nhóm khỏi phòng", HttpStatus.BAD_REQUEST),
     NOT_MESSAGE_SENDER("NET-029", "Chỉ người gửi mới có quyền thu hồi tin nhắn", HttpStatus.FORBIDDEN),
     MESSAGE_ALREADY_RECALLED("NET-030", "Tin nhắn này đã được thu hồi trước đó", HttpStatus.BAD_REQUEST),
+    ADMIN_PASSWORD_RESET_NOT_ALLOWED("NET-031", "Tài khoản quản trị không hỗ trợ đặt lại mật khẩu qua email", HttpStatus.FORBIDDEN),
 
     INTERNAL_SERVER_ERROR("NET-023", "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau", HttpStatus.INTERNAL_SERVER_ERROR);
 

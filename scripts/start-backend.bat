@@ -1,7 +1,8 @@
 @echo off
+setlocal EnableDelayedExpansion
+cd /d "%~dp0.."
 chcp 65001 >nul
 title Mini Messenger - Backend Server
-cd /d "%~dp0"
 
 if not exist ".env" (
     copy /Y ".env.example" ".env" >nul
@@ -11,21 +12,41 @@ if not exist ".env" (
     exit /b 1
 )
 
+:: Nap bien moi truong tu file .env (bo qua dong trong va dong bat dau bang #)
+for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
+    set "env_key=%%A"
+    set "env_val=%%B"
+    if defined env_key (
+        if not "!env_key:~0,1!"=="#" (
+            rem Bo dau ngoac kep bao quanh gia tri neu co
+            if defined env_val (
+                set "env_val=!env_val:"=!"
+            )
+            set "!env_key!=!env_val!"
+        )
+    )
+)
+
 echo ========================================================
 echo       KHOI DONG BACKEND SERVER (SPRING BOOT)
 echo ========================================================
 echo.
 
-:: Tu dong sua JAVA_HOME neu duong dan hien tai khong ton tai
-if not exist "%JAVA_HOME%\bin\java.exe" (
+:: Chon JDK: uu tien JAVA_HOME cua may; neu khong hop le thi thu JDK do Gradle tai ve;
+:: neu van khong co thi dung java trong PATH.
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" goto java_ok
+if exist "C:\Users\admin\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2\bin\java.exe" (
     set "JAVA_HOME=C:\Users\admin\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2"
+    goto java_ok
 )
-set "PATH=%JAVA_HOME%\bin;%PATH%"
+set "JAVA_HOME="
+:java_ok
+if defined JAVA_HOME set "PATH=%JAVA_HOME%\bin;%PATH%"
 
 :: 1. Kiem tra Java
-"%JAVA_HOME%\bin\java.exe" -version >nul 2>&1
+java -version >nul 2>&1
 if %errorlevel% neq 0 (
-    echo [LOI] Khong tim thay Java! Vui long kiem tra lai duong dan JAVA_HOME trong file .bat.
+    echo [LOI] Khong tim thay Java! Vui long cai JDK 17 va dat bien moi truong JAVA_HOME.
     pause
     exit /b 1
 )
@@ -47,6 +68,11 @@ if %errorlevel% equ 0 (
 :: 3. Khoi dong Spring Boot
 echo.
 echo [2/2] Dang khoi dong Backend Spring Boot tai http://localhost:8080 ...
+if defined MAIL_USERNAME (
+    echo [MAIL] Da nap MAIL_USERNAME: !MAIL_USERNAME!
+) else (
+    echo [MAIL] Khong co MAIL_USERNAME - OTP se in ra console cua server.
+)
 echo Nhan Ctrl+C de dung server.
 echo.
 call gradlew.bat :network-backend:bootRun

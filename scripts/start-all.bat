@@ -1,7 +1,9 @@
 @echo off
+cd /d "%~dp0.."
 chcp 65001 >nul
-title Mini Messenger & ChatWave - Khoi Chay Toan Bo
-cd /d "%~dp0"
+title Mini Messenger ^& ChatWave - Khoi Chay Toan Bo
+
+set "JAVA_HOME="
 
 if not exist ".env" (
     copy /Y ".env.example" ".env" >nul
@@ -12,16 +14,16 @@ if not exist ".env" (
 )
 
 echo ========================================================
-echo   HE THONG MINI MESSENGER & CHATWAVE - KHOI CHAY NHANH
+echo   HE THONG MINI MESSENGER ^& CHATWAVE - KHOI CHAY NHANH
 echo ========================================================
 echo.
 
-:: 1. Khoi dong Database qua Docker (neu co)
+:: 1. Khoi dong Database qua Docker neu co
 where docker >nul 2>&1
 if %errorlevel% equ 0 (
     echo [1/3] Dang khoi dong Database MySQL qua Docker Compose...
-    docker compose up -d
-    echo [OK] MySQL da san sang tai cong 3306 (phpMyAdmin: http://localhost:8081).
+    docker compose up -d mysql phpmyadmin
+    echo [OK] MySQL da san sang tai cong 3306, phpMyAdmin: http://localhost:8081
 ) else (
     echo [1/3] Khong co Docker, su dung MySQL Server san co tren may.
 )
@@ -29,7 +31,7 @@ echo.
 
 :: 2. Khoi dong Backend trong cua so rieng
 echo [2/3] Dang khoi dong Backend Spring Boot trong cua so moi...
-start "Mini Messenger - Backend Server" cmd /k "start-backend.bat"
+start "Mini Messenger - Backend Server" cmd /k "scripts\start-backend.bat"
 echo [OK] Da mo tien trinh khoi dong Backend.
 echo.
 
@@ -39,7 +41,7 @@ echo Vui long cho khoang 12 giay de Backend hoan tat nap du lieu ban dau...
 echo.
 timeout /t 12 /nobreak >nul
 
-start "ChatWave - Desktop Client" cmd /c "start-client.bat"
+start "ChatWave - Desktop Client" cmd /c "scripts\start-client.bat"
 
 echo.
 echo ========================================================

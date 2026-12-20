@@ -1,7 +1,7 @@
 @echo off
+cd /d "%~dp0.."
 chcp 65001 >nul
 title ChatWave - Desktop Client
-cd /d "%~dp0"
 
 echo ========================================================
 echo          KHOI DONG CLIENT DESKTOP (CHATWAVE)

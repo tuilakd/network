@@ -1,0 +1,14 @@
+.git
+.idea
+.vscode
+.env
+dist
+clientswing
+ChatWave.jar
+**/.gradle
+**/build
+**/bin
+**/out
+**/uploads
+*.bat
+*.md

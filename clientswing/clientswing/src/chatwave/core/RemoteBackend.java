@@ -199,13 +199,11 @@ public class RemoteBackend implements Backend {
 
     /** Cần backend có POST /api/auth/forgot-password {email} và /api/auth/reset-password {email, code, newPassword}. */
     public void forgotPassword(String email) throws Exception {
-        try { call("POST", "/api/auth/forgot-password", Json.map("email", email)); }
-        catch (Models.ApiException e) { throw missing(e); }
-    }
+        call("POST", "/api/auth/forgot-password", Json.map("email", email));
+    }   
 
     public void resetPassword(String email, String code, String newPassword) throws Exception {
-        try { call("POST", "/api/auth/reset-password", Json.map("email", email, "code", code, "newPassword", newPassword)); }
-        catch (Models.ApiException e) { throw missing(e); }
+        call("POST", "/api/auth/reset-password", Json.map("email", email, "code", code, "newPassword", newPassword));
     }
 
     public void changePassword(String oldPassword, String newPassword) throws Exception {

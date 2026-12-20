@@ -1,8 +1,10 @@
 @echo off
+cd /d "%~dp0.."
 chcp 65001 >nul
 title ChatWave LAN Server
 
 echo [1/3] Mo cong Firewall cho ChatWave (TCP 8080, UDP 8888)...
+echo (Can chay file nay bang quyen Administrator de mo Firewall)
 netsh advfirewall firewall delete rule name="ChatWave LAN 8080" >nul 2>&1
 netsh advfirewall firewall delete rule name="ChatWave Discovery 8888" >nul 2>&1
 netsh advfirewall firewall add rule name="ChatWave LAN 8080" dir=in action=allow protocol=TCP localport=8080 >nul 2>&1
@@ -22,15 +24,7 @@ echo   UDP Discovery:           dang bat tren cong 8888
 echo ========================================================
 
 echo [3/3] Khoi dong Backend Spring Boot...
-if exist "%~dp0start-backend.bat" (
-    call "%~dp0start-backend.bat"
-) else if exist "%~dp0gradlew.bat" (
-    cd /d "%~dp0"
-    call gradlew.bat :network-backend:bootRun
-) else (
-    cd /d "%~dp0network-backend"
-    call ..\gradlew.bat bootRun
-)
+call "%~dp0start-backend.bat"
 
 echo.
 echo [LOI] Backend bi dung hoac gap loi khi khoi dong!
